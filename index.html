@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인터랙티브 포스터 갤러리 | Interactive Poster Gallery</title>
+    <meta name="description" content="중학 정보 교육 및 물리 엔진 융합형 인터랙티브 캠페인 포스터 갤러리입니다. Matter.js 물리 엔진 및 마우스 반응형 아트를 체험해 보세요.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;600;800&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f0c1b 0%, #161033 50%, #060b19 100%);
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-border-hover: rgba(147, 51, 234, 0.4);
+            --text-primary: #ffffff;
+            --text-secondary: #a3a3c2;
+            --accent-purple: #a855f7;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-pink: #ec4899;
+            --glow-color: rgba(168, 85, 247, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Decorative background glow */
+        body::before {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, rgba(0,0,0,0) 70%);
+            top: -100px;
+            left: -100px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        body::after {
+            content: '';
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(0,0,0,0) 70%);
+            bottom: -100px;
+            right: -100px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1200px;
+            padding: 60px 20px 40px;
+            text-align: center;
+            z-index: 10;
+            position: relative;
+        }
+
+        h1 {
+            font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #ffffff, #a855f7, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 16px;
+            letter-spacing: -0.03em;
+            animation: fadeIn 1s ease-out;
+        }
+
+        .subtitle {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.6;
+            animation: fadeIn 1.2s ease-out;
+        }
+
+        main {
+            width: 100%;
+            max-width: 1200px;
+            padding: 0 20px 80px;
+            z-index: 10;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
+            position: relative;
+        }
+
+        .poster-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        /* Hover border effect */
+        .poster-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            z-index: -1;
+        }
+
+        .poster-card:hover {
+            transform: translateY(-8px);
+            border-color: var(--card-border-hover);
+            box-shadow: 0 20px 40px var(--glow-color);
+        }
+
+        .poster-card:hover::before {
+            opacity: 0.05;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .icon-wrapper {
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .icon-wrapper::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+            opacity: 0.15;
+        }
+
+        /* Card color variants */
+        .card-floating .icon-wrapper { color: var(--accent-purple); }
+        .card-floating .icon-wrapper::after { background: var(--accent-purple); }
+        
+        .card-physics .icon-wrapper { color: var(--accent-blue); }
+        .card-physics .icon-wrapper::after { background: var(--accent-blue); }
+        
+        .card-typo .icon-wrapper { color: var(--accent-pink); }
+        .card-typo .icon-wrapper::after { background: var(--accent-pink); }
+        
+        .card-example .icon-wrapper { color: var(--accent-cyan); }
+        .card-example .icon-wrapper::after { background: var(--accent-cyan); }
+
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            line-height: 1.3;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+        }
+
+        .card-desc {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 30px;
+            flex-grow: 1;
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #ffffff;
+            transition: color 0.3s ease;
+        }
+
+        .card-footer i {
+            margin-left: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .poster-card:hover .card-footer {
+            color: var(--accent-purple);
+        }
+
+        .poster-card:hover .card-footer i {
+            transform: translateX(6px);
+        }
+
+        footer {
+            margin-top: auto;
+            padding: 40px 20px;
+            color: #4b5563;
+            font-size: 0.85rem;
+            z-index: 10;
+            text-align: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2.25rem;
+            }
+            .subtitle {
+                font-size: 1rem;
+            }
+            main {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 id="gallery-title">Interactive Poster Gallery</h1>
+        <p class="subtitle">Matter.js 물리 엔진 및 리액티브 자바스크립트 아트를 활용한 인터랙티브 디지털 포스터 갤러리입니다. 각 카드형 링크를 통해 브라우저에서 직접 포스터와 상호작용해 보세요.</p>
+    </header>
+
+    <main>
+        <!-- Card 1: Physics Letters Poster -->
+        <a id="card-physics" class="poster-card card-physics" href="physics_letters_poster.html">
+            <div>
+                <div class="card-header">
+                    <div class="icon-wrapper">
+                        <i data-lucide="sparkles" style="width: 28px; height: 28px;"></i>
+                    </div>
+                </div>
+                <h2 class="card-title">물리 엔진 인터랙티브 포스터</h2>
+                <p class="card-desc">Matter.js 이차원 물리 엔진을 탑재하여, 중력과 마우스 드래그에 반응해 타이포가 무너지고 떨어지며 부딪히는 역동적인 포스터입니다.</p>
+            </div>
+            <div class="card-footer">
+                체험하기 <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+            </div>
+        </a>
+
+        <!-- Card 2: Floating Letters Poster -->
+        <a id="card-floating" class="poster-card card-floating" href="floating_letters_poster.html">
+            <div>
+                <div class="card-header">
+                    <div class="icon-wrapper">
+                        <i data-lucide="mouse-pointer-click" style="width: 28px; height: 28px;"></i>
+                    </div>
+                </div>
+                <h2 class="card-title">플로팅 타이포 포스터</h2>
+                <p class="card-desc">마우스의 이동 궤적과 거리에 따라 부드럽게 상호작용하고 반응하며 떠다니는 타이포그래피 아트 포스터입니다.</p>
+            </div>
+            <div class="card-footer">
+                체험하기 <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+            </div>
+        </a>
+
+        <!-- Card 3: Typorganism Poster -->
+        <a id="card-typo" class="poster-card card-typo" href="typorganism_poster.html">
+            <div>
+                <div class="card-header">
+                    <div class="icon-wrapper">
+                        <i data-lucide="activity" style="width: 28px; height: 28px;"></i>
+                    </div>
+                </div>
+                <h2 class="card-title">유기체형 타이포 포스터</h2>
+                <p class="card-desc">마치 디지털 공간 속 살아있는 유기체처럼 마우스 커서를 피해 꿈틀거리거나 스스로 팽창하는 애니메이션 효과를 담은 포스터입니다.</p>
+            </div>
+            <div class="card-footer">
+                체험하기 <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+            </div>
+        </a>
+
+        <!-- Card 4: Interactive Poster Example -->
+        <a id="card-example" class="poster-card card-example" href="interactive_poster_example.html">
+            <div>
+                <div class="card-header">
+                    <div class="icon-wrapper">
+                        <i data-lucide="layout" style="width: 28px; height: 28px;"></i>
+                    </div>
+                </div>
+                <h2 class="card-title">기본 인터랙티브 예제</h2>
+                <p class="card-desc">마이크로비트 센서나 자바스크립트 마우스 인터랙션을 연결할 수 있도록 준비된 기초 인터랙티브 웹 디자인 템플릿입니다.</p>
+            </div>
+            <div class="card-footer">
+                체험하기 <i data-lucide="arrow-right" style="width: 18px; height: 18px;"></i>
+            </div>
+        </a>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 정보 교육 디지털 윤리 단원 융합형 프로젝트. All rights reserved.</p>
+    </footer>
+
+    <script>
+        // Initialize lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>물리 엔진 포스터 (Mother Design Style)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #ffffff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- p5.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/addons/p5.sound.min.js"></script>
+  <!-- Matter.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+  <script>
+    // ===== 🎨 설정 =====
+    const CONFIG = {
+      messages: [
+        "잠시 스마트폰을 내려놓고 하늘을 보세요",
+        "스크린 타임을 정하고 지켜보세요",
+        "알림은 꼭 필요한 것만 남겨두세요",
+        "디지털 디톡스로 진짜 나를 만나세요"
+      ],
+      keywords: [
+        "스몸비", "도파민", "팝업", "알림", "무한스크롤", 
+        "FOMO", "알고리즘", "숏폼", "피로감", "거북목"
+      ],
+      colors: {
+        background: "#ffffff",
+        guide: "#aaaaaa"
+      },
+      palette: [
+        { bg: "#111111", text: "#ffffff" }, // Black
+        { bg: "#e87a35", text: "#ffffff" }, // Vibrant Orange
+        { bg: "#f58ea0", text: "#000000" }, // Vibrant Pink
+        { bg: "#3b82f6", text: "#ffffff" }, // Vibrant Blue
+        { bg: "#a855f7", text: "#ffffff" }, // Vibrant Purple
+        { bg: "#facc15", text: "#000000" }, // Vibrant Yellow
+        { bg: "#ffffff", text: "#000000" }  // White
+      ],
+      maxWords: 60 // 빈 도형이 계속 떨어지므로 최대 개수를 늘림
+    };
+
+    // Matter.js 모듈
+    const Engine = Matter.Engine,
+          World = Matter.World,
+          Bodies = Matter.Bodies,
+          Body = Matter.Body;
+
+    let engine;
+    let words = []; // 단어 객체 배열
+    let currentMessageIndex = 0;
+    let lastDropTime = 0; // 바닥 제거 쿨타임
+    let lastAutoDropTime = 0; // 자동 낙하 타이머
+    let lastClapTime = 0; // 박수 감지 쿨타임
+    let mic;
+    let isMicStarted = false; // 마이크 초기화 여부
+    // 경계면 (바닥, 벽)
+    let floor, leftWall, rightWall;
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      textFont('Noto Sans KR');
+      textAlign(CENTER, CENTER);
+      rectMode(CENTER);
+
+      // 1. 물리 엔진 생성
+      engine = Engine.create();
+
+      // 2. 경계면 생성 (화면 바깥에 닿도록)
+      createBoundaries();
+    }
+
+    function createBoundaries() {
+      let thickness = 100; // 충분한 두께로 뚫고 나가는 것 방지
+      
+      // 바닥 (화면 바로 아래)
+      floor = Bodies.rectangle(width / 2, height + thickness / 2 - 10, width * 2, thickness, { 
+        isStatic: true,
+        friction: 0.8,
+        restitution: 0.1 // 튕기는 정도
+      });
+      
+      // 좌측 벽
+      leftWall = Bodies.rectangle(-thickness / 2, height / 2, thickness, height * 3, { 
+        isStatic: true,
+        friction: 0.5
+      });
+      
+      // 우측 벽
+      rightWall = Bodies.rectangle(width + thickness / 2, height / 2, thickness, height * 3, { 
+        isStatic: true,
+        friction: 0.5
+      });
+
+      World.add(engine.world, [floor, leftWall, rightWall]);
+    }
+
+    function draw() {
+      background(CONFIG.colors.background);
+      
+      // 1초마다 키워드 떨어뜨리기
+      if (millis() - lastAutoDropTime > 1000) {
+        dropMessage(random(CONFIG.keywords));
+        lastAutoDropTime = millis();
+      }
+
+      // 마이크(박수 소리) 감지
+      if (isMicStarted && mic) {
+        let vol = mic.getLevel();
+        // 볼륨이 0.2 이상(박수 등 큰 소리)이고 쿨타임(1.5초)이 지났을 때 메시지 생성
+        if (vol > 0.2 && millis() - lastClapTime > 1500) {
+          triggerMessageDrop();
+          lastClapTime = millis();
+        }
+      }
+
+      // 물리 엔진 연산 1스텝 진행
+      Engine.update(engine);
+
+      // 마우스 상호작용 (거리 상관없이 전체 화면에 작용하는 '바람'처럼)
+      let mouseVx = mouseX - pmouseX;
+      let mouseVy = mouseY - pmouseY;
+      
+      if (Math.abs(mouseVx) > 0.5 || Math.abs(mouseVy) > 0.5) {
+        for (let w of words) {
+          if (w.type === 'circle') { // 메시지 블록(원형)만 반응
+            // 거리에 상관없이 마우스가 움직이는 방향과 속도로 글로벌 힘을 받음 (더욱 민감하게)
+            let forceMultiplier = w.body.mass * 0.0004; // 이전보다 5배 강한 힘
+            
+            Body.applyForce(w.body, w.body.position, { 
+              x: mouseVx * forceMultiplier, 
+              y: mouseVy * forceMultiplier 
+            });
+          }
+        }
+      }
+
+      // 단어 그리기
+      for (let i = words.length - 1; i >= 0; i--) {
+        let w = words[i];
+        
+        // 블록이 화면 안으로 들어온 후 한 번이라도 속도가 줄어들면(안착하면) '기존 블록'으로 영구 마킹
+        // 마우스 상호작용으로 다시 튕겨나가 속도가 높아지더라도 지워질 수 있게 하기 위함
+        if (!w.isOld && w.body.position.y > 50 && Math.abs(w.body.velocity.y) < 1 && Math.abs(w.body.velocity.x) < 1) {
+          w.isOld = true;
+        }
+        
+        push();
+        
+        // 도형 그리기 (색상 및 테두리)
+        fill(w.style.bg);
+        if (w.style.bg === "#ffffff") {
+          stroke("#dddddd"); // 흰색 도형은 옅은 테두리 추가
+          strokeWeight(2);
+        } else {
+          noStroke();
+        }
+
+        if (w.type === 'circle') {
+          translate(w.body.position.x, w.body.position.y);
+          rotate(w.body.angle);
+          circle(0, 0, w.r * 2);
+        } else {
+          // 사각형과 삼각형은 물리 엔진의 다각형 꼭짓점(vertices)을 직접 활용하여 정확히 그리기
+          beginShape();
+          for (let v of w.body.vertices) {
+            vertex(v.x, v.y);
+          }
+          endShape(CLOSE);
+          
+          // 텍스트를 위해 기준점 이동
+          translate(w.body.position.x, w.body.position.y);
+          rotate(w.body.angle);
+        }
+        
+        // 텍스트 그리기 (텍스트가 있을 때만)
+        if (w.text && w.text !== "") {
+          fill(w.style.text);
+          noStroke();
+          textStyle(w.weight);
+          textSize(w.size);
+          text(w.text, 0, -w.size * 0.1); // Noto Sans KR 폰트의 시각적 중앙 보정
+        }
+        
+        pop();
+
+        // 화면 바닥을 뚫고 한참 아래로 사라진 단어는 물리 세계와 배열에서 완전 제거 (메모리 최적화)
+        if (w.body.position.y > height + 300) {
+          World.remove(engine.world, w.body);
+          words.splice(i, 1);
+        }
+      }
+
+      // 텍스트 쌓임 높이 체크 (화면 절반 이상 쌓이면 바닥 글자 제거)
+      let highestRestingY = height;
+      for (let w of words) {
+        // 화면 안쪽(y > 50)에 있고 떨어지는 중인 블록은 무시 (속도가 매우 낮을 때만 계산)
+        if (w.body.position.y > 50 && Math.abs(w.body.velocity.y) < 0.2 && Math.abs(w.body.velocity.x) < 0.2) {
+          if (w.body.position.y < highestRestingY) {
+            highestRestingY = w.body.position.y;
+          }
+        }
+      }
+
+      // 쌓인 높이가 화면 절반을 넘어섰다면 (500ms 쿨타임으로 하나씩 제거)
+      if (highestRestingY < height / 2 && millis() - lastDropTime > 500) {
+        // 가장 아래에 있는(Y좌표가 가장 큰) 블록 찾기
+        let lowestY = -Infinity;
+        let lowestWord = null;
+        for (let w of words) {
+          // 이미 바닥을 통과 중인 블록(mask: 0)은 제외
+          if (w.body.collisionFilter.mask !== 0) {
+            if (w.body.position.y > lowestY) {
+              lowestY = w.body.position.y;
+              lowestWord = w;
+            }
+          }
+        }
+        
+        // 가장 아래 블록의 충돌을 해제하여 바닥으로 빠지게 함
+        if (lowestWord) {
+          lowestWord.body.collisionFilter.mask = 0x0000;
+          lastDropTime = millis();
+        }
+      }
+
+      // 초기 가이드 문구
+      if (words.length === 0) {
+        push();
+        textAlign(CENTER, CENTER);
+        textSize(24);
+        fill(CONFIG.colors.guide);
+        text("화면을 클릭하여 텍스트 블록을 쏟아부어 보세요", width / 2, height / 2);
+        pop();
+      }
+    }
+
+    function triggerMessageDrop() {
+      // 메시지 블록(원형)은 상태에 상관없이 무조건 제거하여 화면에 1개만 유지되도록 보장
+      // 키워드 블록들은 한 번이라도 안착한 적이 있거나(isOld), 현재 안착한 상태일 때만 제거
+      for (let w of words) {
+        let isCurrentlyResting = (w.body.position.y > 50 && Math.abs(w.body.velocity.y) < 1 && Math.abs(w.body.velocity.x) < 1);
+        
+        if (w.type === 'circle' || w.isOld || isCurrentlyResting) {
+          w.body.collisionFilter.mask = 0x0000;
+          // 떨어지는 기존 블록들이 위에서 떨어지는 새 블록보다 훨씬 빠르게 사라지도록 하강 속도 부여
+          Body.setVelocity(w.body, { x: w.body.velocity.x, y: 20 });
+        }
+      }
+
+      dropMessage(CONFIG.messages[currentMessageIndex], true);
+      
+      // 다음 메시지를 위해 인덱스 증가
+      currentMessageIndex = (currentMessageIndex + 1) % CONFIG.messages.length;
+    }
+
+    function mousePressed() {
+      // 첫 클릭 시 오디오 컨텍스트 및 마이크 시작 (브라우저 오디오 정책)
+      if (!isMicStarted) {
+        userStartAudio();
+        mic = new p5.AudioIn();
+        mic.start();
+        isMicStarted = true;
+      }
+
+      triggerMessageDrop();
+    }
+
+    function dropMessage(msg, isUserMessage = false) {
+      // 띄어쓰기로 분리하지 않고 한 문장을 하나의 블록으로 처리
+      let parts = [msg]; 
+      
+      let baseSize = width > 800 ? (isUserMessage ? 28 : 20) : (isUserMessage ? 20 : 15);
+      let weight = isUserMessage ? BOLD : NORMAL;
+
+      for (let i = 0; i < parts.length; i++) {
+        let txt = parts[i];
+        
+        // 화면 너비보다 도형이 너무 커지는 것을 방지
+        textStyle(weight);
+        textSize(baseSize);
+        let tw = textWidth(txt);
+        // 도형의 최대 너비를 화면의 1/3 정도로 제한
+        let maxWidth = width * 0.4;
+        if (tw > maxWidth) {
+          baseSize = baseSize * (maxWidth / tw);
+          textSize(baseSize);
+          tw = textWidth(txt);
+        }
+        
+        let th = baseSize * 0.85; // 충돌체(박스)의 높이 설정
+
+        // 시작 위치: 화면 상단 바깥 (y: -100 ~ -500)
+        let style = isUserMessage ? { bg: "#7ced99", text: "#000000" } : random(CONFIG.palette);
+        
+        // 자동 낙하 키워드는 사각형/삼각형, 클릭 메시지는 원형으로 설정
+        let type;
+        if (isUserMessage) {
+          type = 'circle';
+        } else {
+          type = random(['rectangle', 'triangle']);
+        }
+        
+        let body;
+        let shapeW, shapeH, shapeR;
+
+        let options = {
+          restitution: 0.3, // 바닥에 닿았을 때 약간 튕김
+          friction: 0.8,    // 블록끼리 덜 미끄러짐
+          density: 0.005    // 무게감
+        };
+
+        if (type === 'rectangle') {
+          // 사각형은 텍스트를 감싸는 스티커 형태로
+          shapeW = tw + random(30, 80);
+          shapeH = th + random(30, 80);
+          let startX = random(shapeW/2 + 20, width - shapeW/2 - 20);
+          let startY = random(-400, -100);
+          body = Bodies.rectangle(startX, startY, shapeW, shapeH, options);
+        } else if (type === 'circle') {
+          // 원형은 텍스트 대각선 길이를 커버하도록 반지름 설정
+          shapeR = Math.max(tw, th) / 2 + random(10, 40);
+          let startX = random(shapeR + 20, width - shapeR - 20);
+          let startY = random(-400, -100);
+          body = Bodies.circle(startX, startY, shapeR, options);
+        } else if (type === 'triangle') {
+          // 삼각형은 텍스트가 들어갈 수 있도록 외접원의 반지름을 넉넉하게 설정
+          shapeR = Math.max(tw, th) / 1.5 + random(20, 50); 
+          let startX = random(shapeR + 20, width - shapeR - 20);
+          let startY = random(-400, -100);
+          body = Bodies.polygon(startX, startY, 3, shapeR, options);
+        }
+        
+        // 약간의 회전 추가
+        Body.setAngle(body, random(-PI/12, PI/12));
+        Body.setAngularVelocity(body, random(-0.02, 0.02));
+
+        World.add(engine.world, body);
+
+        let wordObj = {
+          body: body,
+          text: txt,
+          size: baseSize,
+          weight: weight,
+          type: type,
+          w: shapeW,
+          h: shapeH,
+          r: shapeR,
+          style: style,
+          isOld: false // 새로 생성된 블록은 '기존 블록'이 아님
+        };
+        
+        words.push(wordObj);
+      }
+    }
+
+    // 창 크기가 변할 때 캔버스와 경계면 재설정
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+      
+      World.remove(engine.world, [floor, leftWall, rightWall]);
+      createBoundaries();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>인터랙티브 포스터 예시</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <script>
+    // ===== 🎨 여기만 수정하세요! =====
+    const CONFIG = {
+      slogan: "화면 너머에도 사람이 있습니다",
+      rules: [
+        "욕설·비하 표현 사용하지 않기",
+        "사이버 폭력 목격 시 신고하기",
+        "단체방 초대 전 동의 구하기"
+      ],
+      colors: {
+        background: "#0a0e27",
+        accent: "#00f5d4",
+        secondary: "#ff6b6b",
+        text: "#ffffff"
+      }
+    };
+    // ===== 아래는 수정하지 마세요 =====
+
+    let particles = [];
+    let currentRule = 0;
+    let angle = 0;
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+
+      // 파티클 생성
+      for (let i = 0; i < 50; i++) {
+        particles.push({
+          x: random(width),
+          y: random(height),
+          vx: random(-1, 1),
+          vy: random(-1, 1),
+          size: random(3, 8)
+        });
+      }
+    }
+
+    function draw() {
+      // 배경색
+      background(CONFIG.colors.background);
+
+      // 배경 파티클
+      for (let p of particles) {
+        noStroke();
+        fill(getColor(CONFIG.colors.accent, 100));
+        circle(p.x, p.y, p.size);
+
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+      }
+
+      // 마우스 거리 계산
+      let d = dist(mouseX, mouseY, width/2, height/2);
+      let maxDist = dist(0, 0, width/2, height/2);
+      let distNorm = constrain(d / maxDist, 0, 1);
+
+      // 메인 슬로건
+      push();
+      translate(width/2, height/2 - 50);
+
+      // 마우스 위치에 따라 회전
+      let rotAmount = map(mouseX, 0, width, -0.1, 0.1);
+      rotate(rotAmount);
+
+      textAlign(CENTER, CENTER);
+
+      // 그림자
+      fill(getColor(CONFIG.colors.accent, 150));
+      textSize(60 + distNorm * 20);
+      text(CONFIG.slogan, 3, 3);
+
+      // 메인 텍스트
+      fill(CONFIG.colors.text);
+      textSize(60 + distNorm * 20);
+      text(CONFIG.slogan, 0, 0);
+      pop();
+
+      // 실천 수칙
+      push();
+      textAlign(CENTER, CENTER);
+      textSize(24);
+
+      // 마우스 Y 위치에 따라 투명도 변경
+      let alpha = map(mouseY, 0, height, 100, 255);
+      fill(getColor(CONFIG.colors.accent, alpha));
+      text(CONFIG.rules[currentRule], width/2, height - 150);
+
+      // 인디케이터
+      for (let i = 0; i < CONFIG.rules.length; i++) {
+        let x = width/2 - 30 + i * 30;
+        if (i === currentRule) {
+          fill(CONFIG.colors.secondary);
+          noStroke();
+          circle(x, height - 100, 12);
+        } else {
+          noFill();
+          stroke(CONFIG.colors.accent);
+          strokeWeight(2);
+          circle(x, height - 100, 10);
+        }
+      }
+      pop();
+
+      // 가이드 텍스트
+      push();
+      textAlign(CENTER, BOTTOM);
+      textSize(14);
+      fill(getColor(CONFIG.colors.accent, 200));
+      text("마우스를 움직여보세요 | 클릭하면 수칙이 바뀝니다", width/2, height - 30);
+      pop();
+
+      // 원형 파동 (마우스 위치)
+      push();
+      noFill();
+      stroke(getColor(CONFIG.colors.accent, 100));
+      strokeWeight(2);
+      let waveSize = 50 + sin(angle) * 20;
+      circle(mouseX, mouseY, waveSize);
+      circle(mouseX, mouseY, waveSize + 20);
+      pop();
+
+      angle += 0.1;
+    }
+
+    function getColor(hex, alpha) {
+      let c = color(hex);
+      if (alpha !== undefined) {
+        c.setAlpha(alpha);
+      }
+      return c;
+    }
+
+    function mousePressed() {
+      currentRule = (currentRule + 1) % CONFIG.rules.length;
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+  </script>
+</body>
+</html>

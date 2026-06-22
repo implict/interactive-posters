@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>타이포거니즘 스타일 포스터</title>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <script>
+    // ===== 🎨 여기만 수정하세요! =====
+    const CONFIG = {
+      slogan: "화면 너머에도 사람이 있습니다",
+      rules: [
+        "욕설·비하 표현 사용하지 않기",
+        "사이버 폭력 목격 시 신고하기",
+        "단체방 초대 전 동의 구하기"
+      ],
+      colors: {
+        background: "#0a0e27",
+        accent: "#00f5d4",
+        secondary: "#ff6b6b",
+        text: "#ffffff"
+      }
+    };
+    // ===== 아래는 수정하지 마세요 =====
+
+    let letters = [];
+    let currentRule = 0;
+    let ruleLetters = [];
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      textFont('Black Han Sans');
+
+      // 슬로건 글자들을 개별 객체로 생성
+      let x = 100;
+      let y = height / 2 - 100;
+
+      for (let i = 0; i < CONFIG.slogan.length; i++) {
+        let char = CONFIG.slogan[i];
+
+        letters.push({
+          char: char,
+          homeX: x,
+          homeY: y,
+          x: x,
+          y: y,
+          vx: 0,
+          vy: 0,
+          size: 80,
+          rotation: 0,
+          targetRotation: 0
+        });
+
+        x += textWidth(char) * 0.8;
+
+        // 줄바꿈 처리
+        if (x > width - 100) {
+          x = 100;
+          y += 100;
+        }
+      }
+
+      // 실천 수칙 글자들 초기화
+      updateRuleLetters();
+    }
+
+    function updateRuleLetters() {
+      ruleLetters = [];
+      let rule = CONFIG.rules[currentRule];
+      let x = 100;
+      let y = height - 150;
+
+      for (let i = 0; i < rule.length; i++) {
+        let char = rule[i];
+
+        ruleLetters.push({
+          char: char,
+          homeX: x,
+          homeY: y,
+          x: x,
+          y: y,
+          vx: 0,
+          vy: 0,
+          size: 28,
+          rotation: 0
+        });
+
+        textSize(28);
+        x += textWidth(char) * 0.9;
+
+        if (x > width - 100) {
+          x = 100;
+          y += 40;
+        }
+      }
+    }
+
+    function draw() {
+      background(CONFIG.colors.background);
+
+      // 마우스 영향 범위
+      let influenceRadius = 150;
+
+      // 슬로건 글자들 그리기
+      for (let letter of letters) {
+        // 마우스와의 거리 계산
+        let d = dist(mouseX, mouseY, letter.x, letter.y);
+
+        if (d < influenceRadius) {
+          // 마우스가 가까우면 밀어내기
+          let angle = atan2(letter.y - mouseY, letter.x - mouseX);
+          let force = map(d, 0, influenceRadius, 20, 0);
+
+          letter.vx += cos(angle) * force * 0.05;
+          letter.vy += sin(angle) * force * 0.05;
+
+          // 회전 효과
+          letter.targetRotation = map(mouseX, 0, width, -0.3, 0.3);
+        } else {
+          // 원래 위치로 돌아가기
+          let dx = letter.homeX - letter.x;
+          let dy = letter.homeY - letter.y;
+
+          letter.vx += dx * 0.01;
+          letter.vy += dy * 0.01;
+
+          letter.targetRotation = 0;
+        }
+
+        // 속도 적용 및 감쇠
+        letter.x += letter.vx;
+        letter.y += letter.vy;
+        letter.vx *= 0.9;
+        letter.vy *= 0.9;
+
+        // 회전 부드럽게
+        letter.rotation += (letter.targetRotation - letter.rotation) * 0.1;
+
+        // 글자 그리기
+        push();
+        translate(letter.x, letter.y);
+        rotate(letter.rotation);
+
+        // 마우스 거리에 따른 색상 변화
+        let brightness = map(d, 0, influenceRadius, 255, 100);
+        brightness = constrain(brightness, 100, 255);
+
+        // 그림자
+        fill(CONFIG.colors.accent + '40');
+        textSize(letter.size);
+        textAlign(CENTER, CENTER);
+        text(letter.char, 2, 2);
+
+        // 메인
+        fill(255, 255, 255, brightness);
+        text(letter.char, 0, 0);
+        pop();
+      }
+
+      // 실천 수칙 글자들 (더 부드러운 반응)
+      for (let letter of ruleLetters) {
+        let d = dist(mouseX, mouseY, letter.x, letter.y);
+
+        if (d < influenceRadius * 0.7) {
+          let angle = atan2(letter.y - mouseY, letter.x - mouseX);
+          let force = map(d, 0, influenceRadius * 0.7, 10, 0);
+
+          letter.vx += cos(angle) * force * 0.03;
+          letter.vy += sin(angle) * force * 0.03;
+        } else {
+          let dx = letter.homeX - letter.x;
+          let dy = letter.homeY - letter.y;
+
+          letter.vx += dx * 0.02;
+          letter.vy += dy * 0.02;
+        }
+
+        letter.x += letter.vx;
+        letter.y += letter.vy;
+        letter.vx *= 0.85;
+        letter.vy *= 0.85;
+
+        push();
+        translate(letter.x, letter.y);
+
+        let alpha = map(d, 0, influenceRadius, 255, 150);
+
+        fill(CONFIG.colors.accent + Math.floor(alpha).toString(16).padStart(2, '0'));
+        textSize(letter.size);
+        textAlign(CENTER, CENTER);
+        text(letter.char, 0, 0);
+        pop();
+      }
+
+      // 인디케이터
+      for (let i = 0; i < CONFIG.rules.length; i++) {
+        let x = width/2 - 30 + i * 30;
+        let y = height - 80;
+
+        if (i === currentRule) {
+          fill(CONFIG.colors.secondary);
+          noStroke();
+          circle(x, y, 12);
+        } else {
+          noFill();
+          stroke(CONFIG.colors.accent);
+          strokeWeight(2);
+          circle(x, y, 10);
+        }
+      }
+
+      // 마우스 커서 효과
+      push();
+      noFill();
+      stroke(CONFIG.colors.accent + '80');
+      strokeWeight(2);
+      circle(mouseX, mouseY, 40);
+
+      stroke(CONFIG.colors.secondary + '40');
+      strokeWeight(1);
+      circle(mouseX, mouseY, 60);
+      pop();
+
+      // 가이드
+      push();
+      textAlign(CENTER, BOTTOM);
+      textSize(12);
+      fill(CONFIG.colors.accent);
+      text("마우스를 글자 위로 움직여보세요 | 클릭하면 수칙이 바뀝니다", width/2, height - 30);
+      pop();
+    }
+
+    function mousePressed() {
+      currentRule = (currentRule + 1) % CONFIG.rules.length;
+      updateRuleLetters();
+
+      // 클릭 효과: 주변 글자들에 충격파
+      for (let letter of letters) {
+        let d = dist(mouseX, mouseY, letter.x, letter.y);
+        if (d < 200) {
+          let angle = atan2(letter.y - mouseY, letter.x - mouseX);
+          let force = map(d, 0, 200, 15, 0);
+
+          letter.vx += cos(angle) * force;
+          letter.vy += sin(angle) * force;
+        }
+      }
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+
+      // 글자 위치 재계산
+      let x = 100;
+      let y = height / 2 - 100;
+
+      for (let letter of letters) {
+        letter.homeX = x;
+        letter.homeY = y;
+
+        textSize(80);
+        x += textWidth(letter.char) * 0.8;
+
+        if (x > width - 100) {
+          x = 100;
+          y += 100;
+        }
+      }
+
+      updateRuleLetters();
+    }
+  </script>
+</body>
+</html>
